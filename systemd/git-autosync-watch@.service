@@ -1,0 +1,14 @@
+[Unit]
+Description=git-autosync: commit and push /%I as it changes
+StartLimitBurst=3
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+ExecStart={{BIN}} watch "/%I"
+SyslogIdentifier=git-autosync-watch
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

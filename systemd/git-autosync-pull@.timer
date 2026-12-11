@@ -1,0 +1,10 @@
+[Unit]
+Description=git-autosync: pull /%I every few minutes
+
+# The interval, OnUnitActiveSec, comes from the repo's pull-interval setting:
+# git-autosync enable writes it into a drop-in for each instance.
+[Timer]
+OnActiveSec=30s
+
+[Install]
+WantedBy=timers.target

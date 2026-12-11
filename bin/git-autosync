@@ -1,0 +1,99 @@
+#!/bin/bash
+#
+# Keeps git repos synced with their remotes: see README.md.
+#
+LIB="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib" && pwd)"
+
+usage() {
+    cat <<'EOF'
+usage: git-autosync <command> [repo]
+
+  enable [repo]     start syncing the repo, as its .git-autosync.toml says
+  disable [repo]    stop syncing it
+  status [repo]     how its syncing is doing
+  status --all      every synced repo
+  pull [repo]       pull now, as the timer does
+
+The repo defaults to the one in the current directory.
+
+usage: git-autosync config <option>
+
+  --list                every global setting, and which are defaults
+  <key>                 one setting's value
+  <key> <value>         sets it
+  --unset <key>         back to its default
+  --edit                opens the settings file in $VISUAL or $EDITOR
+EOF
+}
+
+fail() {
+    echo "git-autosync: $*" >&2
+    exit 1
+}
+
+command_enable() {  # <repo>
+    source "$LIB/common.sh" "$1"
+    units_installed || fail "the systemd units aren't installed: run install.sh in git-autosync's clone"
+    load_settings || fail "$SETTINGS_ERROR"
+    git -C "$REPO" remote get-url "$REMOTE" >/dev/null 2>&1 || fail "$REPO has no remote called $REMOTE"
+    take_operation_lock 120 || fail "another git operation is still running after 120s, try again"
+    enable_units || fail "systemctl failed, see above"
+    echo "Syncing $REPO in $MODE mode"
+}
+
+command_disable() {  # <repo>
+    source "$LIB/common.sh" "$1"
+    take_operation_lock 120 || fail "another git operation is still running after 120s, try again"
+    disable_units
+    echo "Stopped syncing $REPO"
+}
+
+command_status() {  # <repo> | --all
+    if [[ $1 == --all ]]; then
+        status_of_all
+        return
+    fi
+    if ! git -C "$1" rev-parse --git-dir >/dev/null 2>&1; then
+        echo "Not in a git repo. git-autosync status --all shows every synced repo."
+        return
+    fi
+    source "$LIB/common.sh" "$1"
+    if ! is_enabled; then
+        echo "$REPO isn't synced. git-autosync status --all shows every synced repo."
+        return
+    fi
+    source "$LIB/status.sh"
+    print_status
+    print_recent_log
+}
+
+status_of_all() {
+    local units unit instance
+    units="$(systemctl --user list-units --all --plain --no-legend 'git-autosync-pull@*.timer' | cut -d' ' -f1)"
+    if [[ -z "$units" ]]; then
+        echo "No repo is synced."
+        return
+    fi
+    for unit in $units; do
+        instance="${unit#*@}"
+        instance="${instance%.timer}"
+        ( source "$LIB/common.sh" "$(systemd-escape --unescape --path "$instance")"
+          source "$LIB/status.sh"
+          print_status )
+        echo
+    done
+}
+
+COMMAND="${1:-}"
+REPO_ARGUMENT="${2:-.}"
+case "$COMMAND" in
+    enable)  command_enable "$REPO_ARGUMENT" ;;
+    disable) command_disable "$REPO_ARGUMENT" ;;
+    status)  command_status "$REPO_ARGUMENT" ;;
+    pull)    exec "$LIB/pull.sh" "$REPO_ARGUMENT" ;;
+    watch)   exec "$LIB/watch.sh" "$REPO_ARGUMENT" ;;
+    config)  shift; exec python3 "$LIB/config.py" "$@" ;;
+    -h|--help|help) usage ;;
+    "") usage >&2; exit 1 ;;
+    *)  echo "git-autosync: unknown command '$COMMAND'" >&2; usage >&2; exit 1 ;;
+esac

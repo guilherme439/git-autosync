@@ -1,0 +1,8 @@
+[Unit]
+Description=git-autosync: pull /%I
+
+# Started by git-autosync-pull@.timer, so there is no [Install] section.
+[Service]
+Type=oneshot
+ExecStart={{BIN}} pull "/%I"
+SyslogIdentifier=git-autosync-pull

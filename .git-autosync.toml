@@ -1,0 +1,2 @@
+# git-autosync keeps its own clone up to date.
+mode = "pull"
