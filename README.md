@@ -4,8 +4,10 @@
 pushes, and pulls it into the others.
 
 ```
-  laptop                          GitHub                         desktop
-  edit ──▶ commit ──▶ push ──▶     main     ──▶ pull ──▶ there it is
+                commit + push                        pull
++-----------+                   +-----------+                   +-----------+
+|   laptop  | ----------------> |   GitHub  | ----------------> |  desktop  |
++-----------+                   +-----------+                   +-----------+
 ```
 
 - 🔁 **Two modes per repo**: `sync` commits and pushes your edits; `pull` only
