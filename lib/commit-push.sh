@@ -88,10 +88,15 @@ commit_and_push() {
         pushed="$unpushed commit(s) left behind by an earlier run"
     fi
 
-    timeout 30 git pull --rebase "$REMOTE" "$BRANCH"
+    # Fetched, then rebased onto the upstream ref, never with git pull: a pull
+    # reads what it fetched back from .git/FETCH_HEAD, which any fetch running
+    # at the same time (an editor's autofetch) also writes, and it then refuses
+    # with "Cannot rebase onto multiple branches".
+    timeout 30 git fetch --no-write-fetch-head "$REMOTE" "$BRANCH" &&
+        timeout 30 git rebase "$UPSTREAM"
     code=$?
     if [ $code -ne 0 ]; then
-        log "ERROR: pull --rebase failed ($(failure_reason $code))"
+        log "ERROR: fetch and rebase failed ($(failure_reason $code))"
         # Only when the rebase actually started. If aborting fails, the next
         # run's state check refuses to sync until it is resolved.
         if [ -d "$(git rev-parse --git-path rebase-merge)" ] && ! git rebase --abort; then

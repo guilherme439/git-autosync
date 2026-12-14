@@ -51,8 +51,11 @@ fi
 
 # In pull mode, git applies the pull over local edits that don't touch the
 # incoming files, and refuses otherwise.
+# Fetched, then merged from the upstream ref, never with git pull, for the
+# reason commit-push.sh gives.
 BEFORE="$(git rev-parse HEAD)"
-timeout 60 git pull --ff-only "$REMOTE" "$BRANCH"
+timeout 60 git fetch --no-write-fetch-head "$REMOTE" "$BRANCH" &&
+    timeout 60 git merge --ff-only "$REMOTE/$BRANCH"
 CODE=$?
 if [ $CODE -eq 124 ]; then
     log "WARN: pull timed out, trying again next time"
@@ -60,7 +63,7 @@ if [ $CODE -eq 124 ]; then
 fi
 if [ $CODE -ne 0 ]; then
     if [[ $MODE == sync ]]; then
-        log "WARN: pull --ff-only failed (exit $CODE), usually local commits waiting for the committer"
+        log "WARN: fetch and fast-forward failed (exit $CODE), usually local commits waiting for the committer"
     else
         report_warning pull-blocked "Can't pull: local edits or commits are in the way - see git-autosync status"
     fi

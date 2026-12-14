@@ -53,8 +53,9 @@ debounce. A run past its wait leaves the timer file, so a change arriving
 while it works starts a run of its own instead of killing it halfway.
 
 After the wait, it commits everything `.gitignore` doesn't exclude, rebases
-onto the remote (`git pull --rebase`), and pushes. A run with nothing new to
-commit still pushes commits an earlier run left unpushed. Then come the hooks:
+onto the remote (`git fetch`, then `git rebase`), and pushes. A run with nothing
+new to commit still pushes commits an earlier run left unpushed. Then come the
+hooks:
 
 | Hook | When | `GIT_AUTOSYNC_BEFORE`, `GIT_AUTOSYNC_AFTER` |
 |---|---|---|
